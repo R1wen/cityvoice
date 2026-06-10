@@ -1,36 +1,53 @@
+import uuid
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
+from geoalchemy2.functions import ST_MakePoint, ST_SetSRID
 from app.database import get_db
-from app.models.report import Report, ReportStatus
+from app.models.database_models import Signalement, StatutEnum, CategorieEnum, UrgenceEnum
 
 
-class ReportCreate(BaseModel):
+class SignalementCreate(BaseModel):
     title: str
+    categorie: CategorieEnum
+    sous_categorie: Optional[str] = None
     description: str
-    category: str
-    severity: str = "medium"
+    photo_url: Optional[str] = None
     latitude: float
     longitude: float
-    neighborhood: str | None = None
-    address: str | None = None
-    reporter_email: str | None = None
+    adresse_approximative: Optional[str] = None
+    arrondissement: int
+    urgence: Optional[UrgenceEnum] = None
+    email_citoyen: Optional[str] = None
 
 
-class ReportResponse(BaseModel):
-    id: int
+class SignalementResponse(BaseModel):
+    id: uuid.UUID
+    numero_ticket: Optional[str]
     title: str
+    categorie: str
+    sous_categorie: Optional[str]
     description: str
-    category: str
-    status: str
-    severity: str
-    latitude: float
-    longitude: float
-    neighborhood: str | None
-    address: str | None
+    photo_url: Optional[str]
+    adresse_approximative: Optional[str]
+    arrondissement: int
+    statut: str
+    urgence: Optional[str]
+    score_ia: Optional[float]
+    categorie_ia: Optional[str]
+    service_assigne: Optional[str]
+    email_citoyen: Optional[str]
+    nombre_votes: int
+    est_doublon: bool
+    ticket_parent_id: Optional[uuid.UUID]
     created_at: datetime
+    updated_at: datetime
+    resolu_at: Optional[datetime]
+    photo_resolution_url: Optional[str]
+    commentaire_resolution: Optional[str]
 
     model_config = {"from_attributes": True}
 
@@ -38,56 +55,68 @@ class ReportResponse(BaseModel):
 router = APIRouter()
 
 
-@router.get("/", response_model=list[ReportResponse], summary="List all reports")
-async def list_reports(
-    status: str | None = None,
+@router.get("/", response_model=list[SignalementResponse], summary="Lister les signalements")
+async def list_signalements(
+    statut: Optional[str] = None,
+    categorie: Optional[str] = None,
+    arrondissement: Optional[int] = None,
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = select(Report).order_by(Report.created_at.desc())
-    if status:
-        stmt = stmt.where(Report.status == status)
+    stmt = select(Signalement).order_by(Signalement.created_at.desc())
+    if statut:
+        stmt = stmt.where(Signalement.statut == statut)
+    if categorie:
+        stmt = stmt.where(Signalement.categorie == categorie)
+    if arrondissement:
+        stmt = stmt.where(Signalement.arrondissement == arrondissement)
     result = await db.execute(stmt)
     return result.scalars().all()
 
 
 @router.post(
     "/",
-    response_model=ReportResponse,
+    response_model=SignalementResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Create a new report",
+    summary="Créer un signalement",
 )
-async def create_report(payload: ReportCreate, db: AsyncSession = Depends(get_db)):
-    report = Report(**payload.model_dump())
-    db.add(report)
+async def create_signalement(payload: SignalementCreate, db: AsyncSession = Depends(get_db)):
+    data = payload.model_dump(exclude={"latitude", "longitude"})
+    signalement = Signalement(
+        **data,
+        localisation=ST_SetSRID(ST_MakePoint(payload.longitude, payload.latitude), 4326),
+    )
+    db.add(signalement)
     await db.commit()
-    await db.refresh(report)
-    return report
+    await db.refresh(signalement)
+    return signalement
 
 
-@router.get("/{report_id}", response_model=ReportResponse, summary="Get a single report")
-async def get_report(report_id: int, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Report).where(Report.id == report_id))
-    report = result.scalar_one_or_none()
-    if not report:
-        raise HTTPException(status_code=404, detail="Report not found")
-    return report
+@router.get("/{signalement_id}", response_model=SignalementResponse, summary="Détail signalement")
+async def get_signalement(signalement_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Signalement).where(Signalement.id == signalement_id))
+    signalement = result.scalar_one_or_none()
+    if not signalement:
+        raise HTTPException(status_code=404, detail="Signalement non trouvé")
+    return signalement
 
 
 @router.patch(
-    "/{report_id}/status",
-    response_model=ReportResponse,
-    summary="Update report status",
+    "/{signalement_id}/statut",
+    response_model=SignalementResponse,
+    summary="Mettre à jour le statut",
 )
-async def update_status(
-    report_id: int,
-    new_status: ReportStatus,
+async def update_statut(
+    signalement_id: uuid.UUID,
+    new_statut: StatutEnum,
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(Report).where(Report.id == report_id))
-    report = result.scalar_one_or_none()
-    if not report:
-        raise HTTPException(status_code=404, detail="Report not found")
-    report.status = new_status
+    result = await db.execute(select(Signalement).where(Signalement.id == signalement_id))
+    signalement = result.scalar_one_or_none()
+    if not signalement:
+        raise HTTPException(status_code=404, detail="Signalement non trouvé")
+    signalement.statut = new_statut
+    if new_statut == StatutEnum.resolu:
+        signalement.resolu_at = datetime.utcnow()
     await db.commit()
-    await db.refresh(report)
-    return report
+    await db.refresh(signalement)
+    return signalement
