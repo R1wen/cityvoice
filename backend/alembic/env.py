@@ -1,10 +1,8 @@
-import asyncio
 import os
 from logging.config import fileConfig
+from urllib.parse import urlparse, urlencode, parse_qs, urlunparse
 
-from sqlalchemy import pool
-from sqlalchemy.ext.asyncio import async_engine_from_config
-
+from sqlalchemy import engine_from_config, pool
 from alembic import context
 
 config = context.config
@@ -12,20 +10,19 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Override URL from environment (supports asyncpg for runtime, but Alembic needs sync URL)
+# Build a sync psycopg2 URL from whatever DATABASE_URL is set
 database_url = os.getenv("DATABASE_URL", "")
-# Alembic migrations run sync — swap asyncpg driver for psycopg2
-if database_url.startswith("postgresql+asyncpg://"):
-    database_url = database_url.replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1)
 if database_url:
+    # Normalize scheme to plain postgresql:// for psycopg2
+    for prefix in ("postgresql+asyncpg://", "postgres+asyncpg://"):
+        if database_url.startswith(prefix):
+            database_url = "postgresql://" + database_url[len(prefix):]
+            break
+    if database_url.startswith("postgres://"):
+        database_url = database_url.replace("postgres://", "postgresql://", 1)
     config.set_main_option("sqlalchemy.url", database_url)
 
-from app.models.database_models import (  # noqa: E402
-    Signalement, Vote, HistoriqueStatut, Agent
-)
-from app.database import Base  # noqa: E402
-
-target_metadata = Base.metadata
+target_metadata = None
 
 
 def run_migrations_offline() -> None:
@@ -41,29 +38,20 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
-def do_run_migrations(connection):
-    context.configure(
-        connection=connection,
-        target_metadata=target_metadata,
-        compare_type=True,
-    )
-    with context.begin_transaction():
-        context.run_migrations()
-
-
-async def run_async_migrations() -> None:
-    connectable = async_engine_from_config(
+def run_migrations_online() -> None:
+    connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
-    async with connectable.connect() as connection:
-        await connection.run_sync(do_run_migrations)
-    await connectable.dispose()
-
-
-def run_migrations_online() -> None:
-    asyncio.run(run_async_migrations())
+    with connectable.connect() as connection:
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True,
+        )
+        with context.begin_transaction():
+            context.run_migrations()
 
 
 if context.is_offline_mode():

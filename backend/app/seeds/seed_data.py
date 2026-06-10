@@ -5,10 +5,16 @@ Usage: python -m app.seeds.seed_data
 import asyncio
 import os
 import sys
+from pathlib import Path
 
 # Allow running as: python -m app.seeds.seed_data from backend/
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 
+# Load .env before anything reads DATABASE_URL
+from dotenv import load_dotenv
+load_dotenv(Path(__file__).parent.parent.parent / ".env")
+
+from sqlalchemy.pool import NullPool
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from geoalchemy2.functions import ST_MakePoint, ST_SetSRID
 
@@ -138,7 +144,24 @@ SIGNALEMENTS = [
 
 
 async def seed_database() -> None:
-    engine = create_async_engine(DATABASE_URL, echo=False)
+    url = os.getenv("DATABASE_URL", DATABASE_URL)
+    # Ensure async driver — Neon URLs often ship as plain postgresql://
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    elif url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql+asyncpg://", 1)
+    # Strip psycopg2-style query params — asyncpg uses connect_args instead
+    from urllib.parse import urlparse, urlencode, parse_qs, urlunparse
+    parsed = urlparse(url)
+    params = parse_qs(parsed.query, keep_blank_values=True)
+    params.pop("sslmode", None)
+    params.pop("channel_binding", None)
+    clean_query = urlencode({k: v[0] for k, v in params.items()})
+    url = urlunparse(parsed._replace(query=clean_query))
+    engine = create_async_engine(
+        url, echo=False, poolclass=NullPool,
+        connect_args={"ssl": True},
+    )
     async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
     async with async_session() as session:
@@ -146,8 +169,7 @@ async def seed_database() -> None:
         print("Insertion des agents...")
         agents = [Agent(**a) for a in AGENTS]
         session.add_all(agents)
-        await session.flush()
-        print(f"  {len(agents)} agents insérés.")
+        print(f"  {len(agents)} agents en attente d'insertion.")
 
         # Signalements
         print("Insertion des signalements...")
@@ -166,6 +188,7 @@ async def seed_database() -> None:
             session.add(s)
 
         await session.commit()
+        print(f"  {len(agents)} agents insérés.")
         print(f"  {len(SIGNALEMENTS)} signalements insérés.")
         print("Seed terminé avec succès.")
 
