@@ -2,6 +2,13 @@
 Seed data MVP CityVoice — 5 agents + 10 signalements de test (Lomé, Togo)
 Usage: python -m app.seeds.seed_data
 """
+from app.models.database_models import (
+    Agent, Signalement, CategorieEnum, StatutEnum, UrgenceEnum
+)
+from geoalchemy2.functions import ST_MakePoint, ST_SetSRID
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy.pool import NullPool
+from dotenv import load_dotenv
 import asyncio
 import os
 import sys
@@ -11,18 +18,11 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 
 # Load .env before anything reads DATABASE_URL
-from dotenv import load_dotenv
 load_dotenv(Path(__file__).parent.parent.parent / ".env")
 
-from sqlalchemy.pool import NullPool
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from geoalchemy2.functions import ST_MakePoint, ST_SetSRID
 
-from app.models.database_models import (
-    Agent, Signalement, CategorieEnum, StatutEnum, UrgenceEnum
-)
-
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/cityvoice")
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/cityvoice")
 
 
 AGENTS = [
@@ -162,7 +162,8 @@ async def seed_database() -> None:
         url, echo=False, poolclass=NullPool,
         connect_args={"ssl": True},
     )
-    async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async_session = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False)
 
     async with async_session() as session:
         # Agents
