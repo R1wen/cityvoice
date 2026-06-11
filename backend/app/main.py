@@ -1,3 +1,4 @@
+import os
 from app.routes import health, ia_routes, signalements_routes, agents_routes
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv(Path(__file__).parent.parent / ".env")
 
+_frontend_url = os.getenv("FRONTEND_URL", "https://cityvoice.vercel.app")
 
 app = FastAPI(
     title="CityVoice API",
@@ -18,11 +20,11 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
-        "https://cityvoice.vercel.app",
+        _frontend_url,
     ],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 app.include_router(health.router, prefix="/api", tags=["health"])

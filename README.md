@@ -80,6 +80,76 @@ cityvoice/
 └── .env.example
 ```
 
+## Déploiement
+
+### ÉTAPE 1 — Prérequis (comptes à créer)
+
+| Service | URL | Action |
+|---------|-----|--------|
+| Neon | neon.tech | Créer projet → activer extension PostGIS → copier `DATABASE_URL` |
+| Google AI Studio | aistudio.google.com | Créer clé API → copier `GEMINI_API_KEY` |
+| Resend | resend.com | Créer clé API → copier `RESEND_API_KEY` |
+| UploadThing | uploadthing.com | Copier `UPLOADTHING_TOKEN` |
+| Railway | railway.app | Connecter compte GitHub |
+| Vercel | vercel.com | Connecter compte GitHub |
+
+### ÉTAPE 2 — Déployer le backend sur Railway
+
+1. **New Project → Deploy from GitHub** → sélectionner ce repo → dossier `/backend`
+2. Ajouter les variables d'environnement dans Railway :
+   ```
+   DATABASE_URL=postgresql://...
+   GEMINI_API_KEY=...
+   RESEND_API_KEY=...
+   UPLOADTHING_TOKEN=eyJ...
+   JWT_SECRET_KEY=...
+   FRONTEND_URL=https://[ton-projet].vercel.app
+   ```
+3. Après déploiement, noter l'URL Railway (ex: `cityvoice-api.railway.app`)
+
+### ÉTAPE 3 — Lancer les migrations base de données
+
+Via Railway Shell ou en local (avec les variables d'env chargées) :
+
+```bash
+cd backend
+alembic upgrade head
+```
+
+### ÉTAPE 4 — Seed des données de démonstration
+
+```bash
+cd backend
+python -m app.seed
+```
+
+Insère 5 agents demo (`agent1@cityvoice.tg` … `agent5@cityvoice.tg`) et 15 signalements répartis sur les 30 derniers jours.
+
+Login agent : email en base + n'importe quel password (auth MVP).
+
+### ÉTAPE 5 — Déployer le frontend sur Vercel
+
+1. **New Project → Import depuis GitHub** → dossier `/frontend`
+2. Ajouter variable d'environnement dans Vercel :
+   ```
+   NEXT_PUBLIC_API_URL=https://[ton-url].railway.app
+   ```
+3. **Deploy**
+
+### ÉTAPE 6 — Vérification
+
+```bash
+curl https://[ton-url].railway.app/
+# → {"status": "CityVoice API v1.0", "city": "Lomé, Togo"}
+
+curl https://[ton-url].railway.app/api/health
+# → {"status": "ok"}
+```
+
+Swagger UI : `https://[ton-url].railway.app/docs`
+
+---
+
 ## License
 
 MIT — Money Vibes Group, 2026
