@@ -48,7 +48,7 @@ export default function HeroSection() {
               Faire un signalement
             </Link>
             <Link
-              href="#carte"
+              href="/carte"
               className="px-6 py-2.5 rounded-lg border border-zinc-700 text-white text-sm font-medium hover:border-zinc-500 transition-colors"
             >
               Voir la carte

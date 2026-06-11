@@ -7,6 +7,7 @@ pydantic==2.10.4
 pydantic-settings==2.7.0
 python-multipart==0.0.18
 geoalchemy2==0.17.1
+shapely==2.1.2
 psycopg2-binary==2.9.10
 resend==2.30.1
 google-generativeai==0.8.4

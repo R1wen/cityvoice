@@ -26,5 +26,21 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
     ],
+    shortcuts: [
+      {
+        name: "Faire un signalement",
+        short_name: "Signaler",
+        description: "Créer un nouveau signalement urbain",
+        url: "/signalement",
+        icons: [{ src: "/icons/icon-192x192.png", sizes: "192x192" }],
+      },
+      {
+        name: "Carte des signalements",
+        short_name: "Carte",
+        description: "Voir la carte interactive",
+        url: "/carte",
+        icons: [{ src: "/icons/icon-192x192.png", sizes: "192x192" }],
+      },
+    ],
   };
 }

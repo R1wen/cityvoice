@@ -10,13 +10,24 @@ interface SignalementMapProps {
 
 export default function SignalementMap({ lat, lng }: SignalementMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<import('leaflet').Map | null>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const stateRef = useRef<{ map: any; mounted: boolean }>({ map: null, mounted: false })
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return
+    const st = stateRef.current
+    if (st.mounted) return
+    st.mounted = true
+
+    let destroyed = false
 
     const initMap = async () => {
+      const container = containerRef.current
+      if (!container) return
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if ((container as any)._leaflet_id) return
+
       const L = (await import('leaflet')).default
+      if (destroyed) return
 
       delete (L.Icon.Default.prototype as unknown as Record<string, unknown>)._getIconUrl
       L.Icon.Default.mergeOptions({
@@ -25,7 +36,7 @@ export default function SignalementMap({ lat, lng }: SignalementMapProps) {
         shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
       })
 
-      const map = L.map(containerRef.current!, {
+      const map = L.map(container, {
         center: [lat, lng],
         zoom: 16,
         zoomControl: false,
@@ -40,14 +51,18 @@ export default function SignalementMap({ lat, lng }: SignalementMapProps) {
 
       L.marker([lat, lng]).addTo(map)
 
-      mapRef.current = map
+      st.map = map
     }
 
     initMap()
 
     return () => {
-      mapRef.current?.remove()
-      mapRef.current = null
+      destroyed = true
+      st.mounted = false
+      if (st.map) {
+        st.map.remove()
+        st.map = null
+      }
     }
   }, [lat, lng])
 

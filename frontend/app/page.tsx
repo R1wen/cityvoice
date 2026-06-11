@@ -16,10 +16,10 @@ const CATEGORIES = [
 export default async function Home() {
   const stats = await fetchStats()
 
-  const totalTraites = stats ? (stats.signalements_resolus ?? 0) : '—'
+  const totalTraites = stats ? (stats.total_resolus ?? 0) : '—'
   const tauxResolution = stats ? `${Math.round(stats.taux_resolution ?? 0)}%` : '—'
-  const delaiMoyen = stats?.delai_moyen_resolution_heures
-    ? `${Math.round(stats.delai_moyen_resolution_heures)}h`
+  const delaiMoyen = stats?.temps_moyen_resolution_heures
+    ? `${Math.round(stats.temps_moyen_resolution_heures)}h`
     : '—'
 
   return (

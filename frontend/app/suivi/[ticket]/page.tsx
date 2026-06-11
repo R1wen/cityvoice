@@ -45,7 +45,7 @@ export default async function SuiviPage({
 
   const statut = STATUT_CONFIG[signalement.statut] ?? STATUT_CONFIG.soumis
   const icon = CATEGORIE_ICONS[signalement.categorie] ?? CATEGORIE_ICONS.autre
-  const historique = signalement.historique_statuts ?? []
+  const historique = signalement.historique ?? []
 
   const dateCreation = new Date(signalement.created_at).toLocaleDateString('fr-FR', {
     day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -112,12 +112,12 @@ export default async function SuiviPage({
               <p className="text-xs text-zinc-600 uppercase tracking-widest mb-4">Historique</p>
               <div className="flex flex-col gap-0">
                 {historique.map((h, i) => {
-                  const hStatut = STATUT_CONFIG[h.statut] ?? STATUT_CONFIG.soumis
+                  const hStatut = STATUT_CONFIG[h.nouveau_statut] ?? STATUT_CONFIG.soumis
                   const hDate = new Date(h.created_at).toLocaleDateString('fr-FR', {
                     day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
                   })
                   return (
-                    <div key={h.id} className="flex gap-4">
+                    <div key={i} className="flex gap-4">
                       {/* Timeline line + dot */}
                       <div className="flex flex-col items-center">
                         <div className="w-2.5 h-2.5 rounded-full bg-zinc-600 mt-1 shrink-0" />
