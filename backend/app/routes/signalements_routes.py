@@ -1,15 +1,13 @@
 import base64
 import logging
 import uuid
-from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from geoalchemy2.functions import ST_MakePoint, ST_SetSRID
 from geoalchemy2.shape import to_shape
 from pydantic import BaseModel
-from sqlalchemy import case, func, select, text, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -66,7 +64,7 @@ def _sig_to_list_dict(sig: Signalement) -> dict:
 
 @router.post("/signalements", status_code=status.HTTP_201_CREATED)
 async def creer_signalement(
-    photo: UploadFile = File(..., description="Photo du problème (JPEG/PNG)"),
+    photo: Optional[UploadFile] = File(None),
     categorie: str = Form(...),
     description: str = Form(...),
     latitude: float = Form(...),
@@ -75,23 +73,27 @@ async def creer_signalement(
     email_citoyen: Optional[str] = Form(None),
     db: AsyncSession = Depends(get_db),
 ):
-    # 1. Lire photo
-    photo_bytes = await photo.read()
-    if not photo_bytes:
-        raise HTTPException(status_code=400, detail="Photo vide ou corrompue")
+    # 1. Photo (optionnelle) — upload imgbb + analyse IA
+    photo_bytes: Optional[bytes] = None
+    photo_url: Optional[str] = None
+    mime_type = "image/jpeg"
 
-    mime_type = photo.content_type or "image/jpeg"
-    filename = photo.filename or f"photo_{uuid.uuid4().hex}.jpg"
+    if photo is not None:
+        photo_bytes = await photo.read() or None
+        if photo_bytes:
+            mime_type = photo.content_type or "image/jpeg"
+            filename = photo.filename or f"photo_{uuid.uuid4().hex}.jpg"
+            photo_url = await upload_service.upload_photo(photo_bytes, filename, mime_type)
 
-    # 2. Upload photo
-    photo_url = await upload_service.upload_photo(photo_bytes, filename, mime_type)
-
-    # 3. Géocodage arrondissement
+    # 2. Géocodage arrondissement
     arrondissement = await geo_service.get_arrondissement(latitude, longitude)
 
-    # 4. Analyse IA
-    photo_b64 = base64.b64encode(photo_bytes).decode()
-    analyse = await analyser_signalement(photo_b64, description, categorie, mime_type)
+    # 3. Analyse IA
+    if photo_bytes:
+        photo_b64 = base64.b64encode(photo_bytes).decode()
+        analyse = await analyser_signalement(photo_b64, description, categorie, mime_type)
+    else:
+        analyse = {"statut": "erreur"}
 
     ia_ok = analyse.get("statut") != "erreur"
     categorie_ia = analyse.get("categorie") if ia_ok else None

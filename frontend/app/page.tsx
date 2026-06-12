@@ -86,7 +86,15 @@ export default async function Home() {
               <span className="text-zinc-600">Voice</span>
               <span className="text-zinc-700"> — Lomé, Togo</span>
             </span>
-            <span className="text-xs text-zinc-700">Money Vibes Group · 2026</span>
+            <div className="flex items-center gap-4">
+              <Link
+                href="/agent"
+                className="text-xs text-zinc-600 hover:text-zinc-400 transition-colors"
+              >
+                Espace agent
+              </Link>
+              <span className="text-xs text-zinc-700">Money Vibes Group · 2026</span>
+            </div>
           </div>
         </footer>
       </main>

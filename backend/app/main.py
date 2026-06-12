@@ -1,12 +1,13 @@
 import os
-from app.routes import health, ia_routes, signalements_routes, agents_routes
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv(Path(__file__).parent.parent / ".env")
+
+from app.routes import health, ia_routes, signalements_routes, agents_routes
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 _frontend_url = os.getenv("FRONTEND_URL", "https://cityvoice.vercel.app")
 

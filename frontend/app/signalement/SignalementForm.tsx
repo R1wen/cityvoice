@@ -136,7 +136,6 @@ export default function SignalementForm() {
       fd.append('longitude', String(lng))
       if (adresse) fd.append('adresse_approximative', adresse)
       if (email && !anonyme) fd.append('email_citoyen', email)
-
       if (photoFile) {
         const compressed = await compressImage(photoFile)
         fd.append('photo', compressed, 'photo.jpg')
