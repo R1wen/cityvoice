@@ -1,7 +1,7 @@
-# CityVoice
+# CityVoice ( En cours )
 
 Plateforme civique de signalement et suivi des problèmes urbains pour Lomé, Togo.  
-Challenge Smart Junior Entreprises 2026 — Money Vibes Group.
+Challenge Smart Junior Entreprises 2026 - Money Vibes Group.
 
 ## Stack
 
